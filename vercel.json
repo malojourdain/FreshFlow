@@ -1,6 +1,5 @@
 {
   "buildCommand": "cd packages/web && bun run build",
   "outputDirectory": "packages/web/.next",
-  "installCommand": "bun install",
-  "framework": "nextjs"
+  "installCommand": "bun install"
 }
