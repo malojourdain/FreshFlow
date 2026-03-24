@@ -7,6 +7,7 @@ import {
   ResponsiveContainer, Legend, PieChart, Pie, Cell,
 } from "recharts";
 import { Leaf, Droplets, Utensils } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const tabs = ["Waste", "Revenue", "Impact"] as const;
 
