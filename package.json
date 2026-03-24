@@ -1,0 +1,21 @@
+{
+  "name": "freshflow",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "db:generate": "cd packages/api && bunx prisma generate",
+    "db:push": "cd packages/api && bunx prisma db push",
+    "db:seed": "cd packages/api && bun run src/prisma/seed.ts",
+    "db:studio": "cd packages/api && bunx prisma studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0",
+    "typescript": "^5.7.0"
+  },
+  "packageManager": "bun@1.3.11"
+}

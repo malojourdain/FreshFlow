@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -fsSL https://bun.sh/install)",
+      "Bash(bash)",
+      "Bash(export PATH=\"$HOME/.bun/bin:$PATH\")",
+      "Bash(bun --version)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(echo \"$HOME/.bun/bin/bun\")",
+      "Bash(bun install:*)",
+      "Bash(/opt/anaconda3/bin/pip3 install:*)",
+      "Bash(bunx prisma:*)",
+      "Bash(npx prisma@6.12.0 --version)",
+      "Bash(bunx prisma@6.12.0 --version)",
+      "Bash(bunx prisma@6.12.0 generate --schema=packages/api/src/prisma/schema.prisma)",
+      "Bash(bun add:*)",
+      "Bash(git --version)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
+  }
+}

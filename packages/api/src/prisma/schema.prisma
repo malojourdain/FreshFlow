@@ -1,0 +1,288 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ORGANIZATION & AUTH ───
+
+model Organization {
+  id           String          @id @default(cuid())
+  name         String
+  slug         String          @unique
+  plan         Plan            @default(STARTER)
+  settings     Json            @default("{}")
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  stores       Store[]
+  users        User[]
+  products     Product[]
+  pricingRules PricingRuleSet[]
+}
+
+enum Plan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+model User {
+  id             String       @id @default(cuid())
+  email          String       @unique
+  name           String
+  passwordHash   String
+  role           Role         @default(STORE_MANAGER)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  storeAccess    Store[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+enum Role {
+  SUPER_ADMIN
+  ORG_ADMIN
+  REGIONAL_MANAGER
+  STORE_MANAGER
+  VIEWER
+}
+
+// ─── STORES ───
+
+model Store {
+  id                String             @id @default(cuid())
+  name              String
+  code              String
+  address           String?
+  timezone          String             @default("UTC")
+  organizationId    String
+  organization      Organization       @relation(fields: [organizationId], references: [id])
+  inventory         StoreInventory[]
+  salesTransactions SaleTransaction[]
+  wasteLogs         WasteLog[]
+  users             User[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+// ─── PRODUCTS ───
+
+model Product {
+  id                   String            @id @default(cuid())
+  organizationId       String
+  organization         Organization      @relation(fields: [organizationId], references: [id])
+  sku                  String
+  name                 String
+  category             ProductCategory
+  subcategory          String?
+  basePrice            Decimal           @db.Decimal(10, 2)
+  costPrice            Decimal           @db.Decimal(10, 2)
+  unit                 String            @default("each")
+  typicalShelfLifeDays Int
+  imageUrl             String?
+  barcode              String?
+  isActive             Boolean           @default(true)
+  metadata             Json?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  inventory            StoreInventory[]
+  priceHistory         PricePoint[]
+  salesTransactions    SaleTransaction[]
+  forecasts            DemandForecast[]
+  pricingCurves        PricingCurve[]
+
+  @@unique([organizationId, sku])
+  @@index([organizationId])
+  @@index([category])
+}
+
+enum ProductCategory {
+  PRODUCE
+  DAIRY
+  MEAT
+  BAKERY
+  DELI
+  SEAFOOD
+  FROZEN
+  BEVERAGES
+  READY_MEALS
+  OTHER
+}
+
+// ─── INVENTORY ───
+
+model StoreInventory {
+  id                String          @id @default(cuid())
+  storeId           String
+  store             Store           @relation(fields: [storeId], references: [id])
+  productId         String
+  product           Product         @relation(fields: [productId], references: [id])
+  batchId           String
+  quantityStocked   Int
+  quantityRemaining Int
+  stockedAt         DateTime        @default(now())
+  expirationDate    DateTime
+  currentPrice      Decimal         @db.Decimal(10, 2)
+  currentDiscount   Decimal         @db.Decimal(5, 2) @default(0)
+  status            InventoryStatus @default(ACTIVE)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  priceHistory      PricePoint[]
+
+  @@index([storeId, productId, status])
+  @@index([expirationDate])
+  @@index([storeId, status])
+}
+
+enum InventoryStatus {
+  ACTIVE
+  LOW_STOCK
+  CRITICAL
+  EXPIRED
+  SOLD_OUT
+  PULLED
+}
+
+// ─── PRICING ───
+
+model PricePoint {
+  id          String            @id @default(cuid())
+  inventoryId String
+  inventory   StoreInventory    @relation(fields: [inventoryId], references: [id])
+  productId   String
+  product     Product           @relation(fields: [productId], references: [id])
+  price       Decimal           @db.Decimal(10, 2)
+  discountPct Decimal           @db.Decimal(5, 2)
+  reason      PriceChangeReason
+  appliedAt   DateTime          @default(now())
+  generatedBy String            @default("OPTIMIZER")
+
+  @@index([productId, appliedAt])
+  @@index([inventoryId, appliedAt])
+}
+
+enum PriceChangeReason {
+  SCHEDULED_DECAY
+  DEMAND_ADJUSTMENT
+  COMPETITOR_MATCH
+  WASTE_PREVENTION
+  MANUAL_OVERRIDE
+  INITIAL_PRICE
+}
+
+model PricingCurve {
+  id             String    @id @default(cuid())
+  productId      String
+  product        Product   @relation(fields: [productId], references: [id])
+  storeId        String?
+  curveType      CurveType @default(EXPONENTIAL_DECAY)
+  parameters     Json
+  minPrice       Decimal   @db.Decimal(10, 2)
+  maxDiscountPct Decimal   @db.Decimal(5, 2)
+  isActive       Boolean   @default(true)
+  validFrom      DateTime  @default(now())
+  validUntil     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([productId])
+}
+
+enum CurveType {
+  LINEAR_DECAY
+  EXPONENTIAL_DECAY
+  STEPPED
+  DEMAND_RESPONSIVE
+  CUSTOM
+}
+
+model PricingRuleSet {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  name           String
+  description    String?
+  rules          Json
+  priority       Int          @default(0)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+// ─── SALES ───
+
+model SaleTransaction {
+  id               String   @id @default(cuid())
+  storeId          String
+  store            Store    @relation(fields: [storeId], references: [id])
+  productId        String
+  product          Product  @relation(fields: [productId], references: [id])
+  quantity         Int
+  unitPrice        Decimal  @db.Decimal(10, 2)
+  basePrice        Decimal  @db.Decimal(10, 2)
+  discountAmount   Decimal  @db.Decimal(10, 2)
+  transactionTime  DateTime @default(now())
+  posTransactionId String?
+  daysUntilExpiry  Int?
+
+  @@index([storeId, productId, transactionTime])
+  @@index([productId, transactionTime])
+  @@index([storeId, transactionTime])
+}
+
+// ─── DEMAND FORECASTING ───
+
+model DemandForecast {
+  id             String   @id @default(cuid())
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id])
+  storeId        String
+  forecastDate   DateTime
+  expectedUnits  Decimal  @db.Decimal(10, 2)
+  confidenceLow  Decimal  @db.Decimal(10, 2)
+  confidenceHigh Decimal  @db.Decimal(10, 2)
+  modelVersion   String
+  factors        Json?
+  createdAt      DateTime @default(now())
+
+  @@unique([productId, storeId, forecastDate, modelVersion])
+  @@index([forecastDate])
+}
+
+// ─── WASTE TRACKING ───
+
+model WasteLog {
+  id          String      @id @default(cuid())
+  storeId     String
+  store       Store       @relation(fields: [storeId], references: [id])
+  productId   String
+  productSku  String
+  productName String
+  quantity    Int
+  costValue   Decimal     @db.Decimal(10, 2)
+  retailValue Decimal     @db.Decimal(10, 2)
+  reason      WasteReason
+  loggedAt    DateTime    @default(now())
+  loggedBy    String?
+
+  @@index([storeId, loggedAt])
+  @@index([productId])
+}
+
+enum WasteReason {
+  EXPIRED
+  DAMAGED
+  RECALLED
+  QUALITY_DECLINE
+  OVERSTOCK
+  OTHER
+}

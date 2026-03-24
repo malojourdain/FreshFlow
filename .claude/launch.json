@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Next.js Frontend",
+      "runtimeExecutable": "/Users/malo_jourdain/.bun/bin/bun",
+      "runtimeArgs": ["run", "--cwd", "packages/web", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "Express API",
+      "runtimeExecutable": "/Users/malo_jourdain/.bun/bin/bun",
+      "runtimeArgs": ["--watch", "packages/api/src/index.ts"],
+      "port": 4000
+    },
+    {
+      "name": "Pricing Engine (FastAPI)",
+      "runtimeExecutable": "/opt/anaconda3/bin/python3",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--app-dir", "packages/pricing-engine"],
+      "port": 8000
+    }
+  ]
+}
